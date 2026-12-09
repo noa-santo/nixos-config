@@ -14,5 +14,6 @@
     "ssh"
     "wireguard"
     "obsidian"
+    "docker"
   ];
 }
