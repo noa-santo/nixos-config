@@ -1,0 +1,222 @@
+" --- Leader ----------------------------------------------------------------
+let mapleader = " "
+let maplocalleader = " "
+
+" --- Core options (nvim: vim.opt.*) ----------------------------------------
+set number
+set relativenumber
+set scrolloff=8
+set sidescrolloff=8
+set ignorecase
+set smartcase
+set incsearch
+set hlsearch
+set showmode
+set showcmd
+set visualbell
+set history=1000
+set clipboard+=unnamedplus
+set clipboard+=ideaput
+
+" --- IDE integration -------------------------------------------------------
+set ideajoin                  " J / gJ use the IDE's smart join
+set ideamarks                 " global marks (A-Z) <-> IDE bookmarks
+set idearefactormode=keep     " stay in the current mode while refactoring
+set ideastatusicon=gray
+
+" --- Let Vim own these Ctrl keys ----------
+sethandler <C-h> n-v:vim
+sethandler <C-j> n-v:vim
+sethandler <C-k> n-v:vim
+sethandler <C-l> n-v:vim
+sethandler <C-w> n-v:vim
+sethandler <C-d> n-v:vim
+sethandler <C-u> n-v:vim
+sethandler <C-o> n-v:vim
+sethandler <C-n> n-v:vim
+sethandler <C-x> v:vim
+sethandler <C-p> v:vim
+
+" Editing
+set surround              " ys{motion}{char}, cs"', ds(     (mini.surround)
+set commentary            " gcc / gc{motion}                (Comment.nvim)
+set highlightedyank
+set exchange              " cx{motion}, cxx, X (visual)
+set abolish               " crs snake, crm Mixed, crc camel, cru UPPER, cr- kebab
+set multiple-cursors      " <C-n> add next, <C-x> skip, <C-p> remove, <A-n> all
+set matchit               " % jumps if/else/end, HTML tags
+set vim-paragraph-motion  " { } also stop at whitespace-only lines
+set youcompleteme         " Tab / S-Tab cycle the completion popup (nvim-cmp feel)
+
+" Text objects
+set argtextobj            " aa / ia  function argument
+set textobj-entire        " ae / ie  whole buffer
+set textobj-indent        " ai / ii  indent block
+set functextobj           " am / im / aM  function or method
+set classtextobj          " ac        class
+set mini-ai               " aq / iq any quote, ab / ib any bracket
+
+" ReplaceWithRegister: the default `gr` collides with "find references" below,
+" so bind it to <leader>p before the extension loads (default is then skipped).
+nmap <leader>p  <Plug>ReplaceWithRegisterOperator
+nmap <leader>pp <Plug>ReplaceWithRegisterLine
+xmap <leader>p  <Plug>ReplaceWithRegisterVisual
+set ReplaceWithRegister   " <leader>p{motion}, <leader>pp, visual <leader>p
+
+" Sub-word motions through camelCase / snake_case (CamelCaseMotion)
+map <silent> ]w <Plug>CamelCaseMotion_w
+map <silent> [w <Plug>CamelCaseMotion_b
+map <silent> ]e <Plug>CamelCaseMotion_e
+map <silent> [e <Plug>CamelCaseMotion_ge
+set CamelCaseMotion
+
+let g:highlightedyank_highlight_duration = "200"
+let g:argtextobj_pairs = "(:),{:},[:]"
+
+" IdeaVim-EasyMotion + AceJump
+" Default prefix is <leader><leader> (e.g. <leader><leader>w, <leader><leader>f{c}),
+" so <leader><leader> is deliberately left unmapped everywhere else.
+nmap s <Plug>(easymotion-s)
+set easymotion
+
+" IdeaVim-Quickscope: highlights the best f/F/t/T targets while you press them
+let g:qs_highlight_on_keys = ['f', 'F', 't', 'T']
+set quickscope
+
+set multicursor
+
+" Which-Key (eu.theblob42.idea.whichkey) -- replaces which-key.nvim.
+" Popup only works if the timeout is disabled (or timeoutlen is large).
+set notimeout
+set which-key
+let g:WhichKey_DefaultDelay = 300
+let g:WhichKey_ShowVimActions = "true"
+
+" VimEverywhere: hint overlay (Ctrl+Cmd+\ on macOS) to click/focus any UI element,
+" plus NERDTree-style keys in every tool-window tree. Requires AceJump (installed).
+set VimEverywhere
+
+" "Vim Peekaboo"   -> popup of register contents on " and @
+" set peekaboo
+" "Vim Dial"       -> <C-a>/<C-x> also cycle true/false, dates, operators
+" set dial
+" "Vim AnyObject": more text objects (args, loops, comments, ...)
+set anyobject
+
+" Which-Key labels (variable name: letters/digits/_ only; value: lhs + space + text)
+let g:WhichKeyDesc_leader   = "<leader> Leader"
+let g:WhichKeyDesc_find     = "<leader>f +find"
+let g:WhichKeyDesc_code     = "<leader>c +code"
+let g:WhichKeyDesc_debug    = "<leader>d +debug/run"
+let g:WhichKeyDesc_git      = "<leader>g +git"
+let g:WhichKeyDesc_hunk     = "<leader>h +hunks"
+let g:WhichKeyDesc_split    = "<leader>s +splits"
+let g:WhichKeyDesc_replace  = "<leader>p Replace with register"
+let g:WhichKeyDesc_rename   = "<leader>rn Rename symbol"
+let g:WhichKeyDesc_vimrc    = "<leader>v +vimrc"
+
+" Basic keymaps
+map Q gq
+
+" Disable arrow keys (kept from your old config)
+noremap <Up> <Nop>
+noremap <Down> <Nop>
+noremap <Left> <Nop>
+noremap <Right> <Nop>
+
+" Clear search highlight
+nnoremap <Esc> :nohlsearch<CR>
+
+" Save / close
+nmap <leader>w <Action>(SaveAll)
+nmap <leader>q <Action>(CloseContent)
+nmap <leader>x <Action>(CloseContent)
+
+" Windows (nvim: <C-hjkl>)
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+
+" Splits
+nmap <leader>sv <Action>(SplitVertically)
+nmap <leader>sh <Action>(SplitHorizontally)
+nmap <leader>su <Action>(Unsplit)
+
+" Editor tabs (nvim bufferline: <Tab> / <S-Tab>)
+nmap <Tab> <Action>(NextTab)
+nmap <S-Tab> <Action>(PreviousTab)
+
+" Visual-mode indent keeps selection
+vnoremap < <gv
+vnoremap > >gv
+
+" Move selected lines (nvim: J/K in visual)
+vmap J <Action>(MoveLineDown)
+vmap K <Action>(MoveLineUp)
+
+" File tree 
+nmap <leader>E <Action>(ActivateProjectToolWindow)
+nmap <leader>o <Action>(SelectInProjectView)
+
+" Config
+nmap <leader>ve :e ~/.ideavimrc<CR>
+nmap <leader>vr <Action>(IdeaVim.ReloadVimRc.reload)
+
+" Telescope equivalents
+nmap <leader>ff <Action>(GotoFile)
+nmap <leader>fg <Action>(FindInPath)
+nmap <leader>fb <Action>(RecentFiles)
+nmap <leader>fh <Action>(GotoAction)
+nmap <leader>fs <Action>(GotoSymbol)
+nmap <leader>fc <Action>(GotoClass)
+nmap <leader>fo <Action>(FileStructurePopup)
+nmap <leader>fa <Action>(SearchEverywhere)
+
+" LSP equivalents
+nmap gd <Action>(GotoDeclaration)
+nmap gD <Action>(GotoTypeDeclaration)
+nmap gr <Action>(ShowUsages)
+nmap gi <Action>(GotoImplementation)
+nmap gs <Action>(GotoSuperMethod)
+nmap K  <Action>(QuickJavaDoc)
+nmap <leader>rn <Action>(RenameElement)
+nmap <leader>ca <Action>(ShowIntentionActions)
+nmap <leader>e  <Action>(ShowErrorDescription)
+nmap ]d <Action>(GotoNextError)
+nmap [d <Action>(GotoPreviousError)
+
+" Code
+nmap <leader>cf <Action>(ReformatCode)
+vmap <leader>cf <Action>(ReformatCode)
+nmap <leader>cp <Action>(ReformatWithPrettierAction)
+nmap <leader>co <Action>(OptimizeImports)
+nmap <leader>cg <Action>(Generate)
+nmap <leader>cr <Action>(Refactorings.QuickListPopupAction)
+
+" Git 
+nmap <leader>gg <Action>(ActivateVersionControlToolWindow)
+nmap <leader>gc <Action>(ActivateCommitToolWindow)
+nmap <leader>gb <Action>(Annotate)
+nmap <leader>gB <Action>(Git.Branches)
+nmap ]c <Action>(VcsShowNextChangeMarker)
+nmap [c <Action>(VcsShowPrevChangeMarker)
+nmap <leader>hp <Action>(VcsShowCurrentChangeMarker)
+nmap <leader>hr <Action>(Vcs.RollbackChangedLines)
+
+" Debug / run
+nmap <leader>db <Action>(ToggleLineBreakpoint)
+nmap <leader>dd <Action>(Debug)
+nmap <leader>dr <Action>(Run)
+nmap <leader>ds <Action>(Stop)
+nmap <leader>dn <Action>(StepOver)
+nmap <leader>di <Action>(StepInto)
+nmap <leader>do <Action>(StepOut)
+nmap <leader>dc <Action>(Resume)
+
+" Misc
+nmap <leader>t <Action>(ActivateTerminalToolWindow)
+nmap <leader>z <Action>(ToggleDistractionFreeMode)
+nmap <leader>m <Action>(ToggleBookmark)
+nmap <leader>M <Action>(ShowBookmarks)
+
