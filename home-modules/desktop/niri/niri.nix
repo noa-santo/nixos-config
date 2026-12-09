@@ -91,6 +91,7 @@ in
       screenshotSelectScript
       librsvg
       xwayland-satellite
+      miri
     ]
     ++ lib.optionals useWavepaper [ wavepaper ];
 
@@ -281,6 +282,13 @@ in
       spawn-at-startup = [
         {
           argv = [
+            "miri"
+            "service"
+            "start"
+          ];
+        }
+        {
+          argv = [
             "niri-sidebar"
             "listen"
           ];
@@ -330,6 +338,20 @@ in
         ];
         "Mod+Shift+D".action.spawn = [ "fuzzel" ];
         "Mod+Return".action.spawn = [ "kitty" ];
+
+        # Miri
+        "Mod+N".action.spawn = [
+          "miri"
+          "action"
+          "set-focused-workspace-mode"
+          "scroll"
+        ];
+        "Mod+M".action.spawn = [
+          "miri"
+          "action"
+          "set-focused-workspace-mode"
+          "master"
+        ];
 
         # Niri Sidebar binds
         "Mod+S".action.spawn = [
@@ -413,14 +435,30 @@ in
         "Mod+K".action.focus-window-up = [ ];
         "Mod+L".action.focus-column-right = [ ];
 
-        "Mod+Shift+Left".action.move-column-left = [ ];
+        "Mod+Shift+Left".action.spawn = [
+          "miri"
+          "override"
+          "move-column-left"
+        ];
         "Mod+Shift+Down".action.move-window-down = [ ];
         "Mod+Shift+Up".action.move-window-up = [ ];
-        "Mod+Shift+Right".action.move-column-right = [ ];
-        "Mod+Shift+H".action.move-column-left = [ ];
+        "Mod+Shift+Right".action.spawn = [
+          "miri"
+          "override"
+          "move-column-right"
+        ];
+        "Mod+Shift+H".action.spawn = [
+          "miri"
+          "override"
+          "move-column-left"
+        ];
         "Mod+Shift+J".action.move-window-down = [ ];
         "Mod+Shift+K".action.move-window-up = [ ];
-        "Mod+Shift+L".action.move-column-right = [ ];
+        "Mod+Shift+L".action.spawn = [
+          "miri"
+          "override"
+          "move-column-right"
+        ];
 
         "Mod+Ctrl+Left".action.consume-or-expel-window-left = [ ];
         "Mod+Ctrl+Right".action.consume-or-expel-window-right = [ ];
@@ -429,8 +467,16 @@ in
 
         "Mod+Home".action.focus-column-first = [ ];
         "Mod+End".action.focus-column-last = [ ];
-        "Mod+Shift+Home".action.move-column-to-first = [ ];
-        "Mod+Shift+End".action.move-column-to-last = [ ];
+        "Mod+Shift+Home".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-first"
+        ];
+        "Mod+Shift+End".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-last"
+        ];
 
         "Mod+1".action.focus-workspace = "browser";
         "Mod+2".action.focus-workspace = "ide";
@@ -443,16 +489,66 @@ in
         "Mod+9".action.focus-workspace = 9;
         "Mod+0".action.focus-workspace = 10;
 
-        "Mod+Shift+1".action.move-column-to-workspace = "browser";
-        "Mod+Shift+2".action.move-column-to-workspace = "ide";
-        "Mod+Shift+3".action.move-column-to-workspace = "social";
-        "Mod+Shift+4".action.move-column-to-workspace = "terminal";
-        "Mod+Shift+5".action.move-column-to-workspace = 5;
-        "Mod+Shift+6".action.move-column-to-workspace = 6;
-        "Mod+Shift+7".action.move-column-to-workspace = 7;
-        "Mod+Shift+8".action.move-column-to-workspace = 8;
-        "Mod+Shift+9".action.move-column-to-workspace = 9;
-        "Mod+Shift+0".action.move-column-to-workspace = 10;
+        "Mod+Shift+1".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "1"
+        ];
+        "Mod+Shift+2".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "2"
+        ];
+        "Mod+Shift+3".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "3"
+        ];
+        "Mod+Shift+4".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "4"
+        ];
+        "Mod+Shift+5".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "5"
+        ];
+        "Mod+Shift+6".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "6"
+        ];
+        "Mod+Shift+7".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "7"
+        ];
+        "Mod+Shift+8".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "8"
+        ];
+        "Mod+Shift+9".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "9"
+        ];
+        "Mod+Shift+0".action.spawn = [
+          "miri"
+          "override"
+          "move-column-to-workspace"
+          "10"
+        ];
 
         "Mod+Page_Down".action.focus-workspace-down = [ ];
         "Mod+Page_Up".action.focus-workspace-up = [ ];

@@ -60,6 +60,11 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    miri = {
+      url = "github:MintyDoggo/miri";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.fenix.follows = "fenix";
+    };
   };
 
   outputs =
@@ -78,6 +83,9 @@
           inputs.nix-minecraft.overlay
           inputs.fenix.overlays.default
           inputs.niri.overlays.niri
+          (final: prev: {
+            miri = inputs.miri.packages.${prev.stdenv.hostPlatform.system}.default;
+          })
         ]
         ++ map (file: import (./overlays + "/${file}")) (
           builtins.filter (file: lib.hasSuffix ".nix" file) (builtins.attrNames (builtins.readDir ./overlays))

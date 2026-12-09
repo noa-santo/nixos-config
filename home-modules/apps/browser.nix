@@ -57,7 +57,6 @@ in
       spacesForce = true;
       spaces = {
         "General" = {
-          id = "c6de089c-410d-4206-961d-ab11f988d40a";
           position = 1000;
           icon = "⌂";
           theme = {
@@ -78,7 +77,6 @@ in
           container = containers.Default.id;
         };
         "TUM" = {
-          id = "5fc2f2b7-1d58-4c26-9521-92af647f56c4";
           position = 1000;
           icon = "T";
           theme = {
@@ -99,7 +97,6 @@ in
           container = containers.TUM.id;
         };
         "BiVi" = {
-          id = "284856b7-48f3-4846-abeb-14da28b1c4b6";
           position = 1000;
           icon = "⋈";
           theme = {

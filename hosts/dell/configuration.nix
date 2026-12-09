@@ -1,7 +1,10 @@
 { pkgs, ... }:
 {
   zramSwap.enable = true;
-  networking.firewall.allowedTCPPorts = [ 8080 3000 ];
+  networking.firewall.allowedTCPPorts = [
+    8080
+    3000
+  ];
 
   hardware.enableAllFirmware = true;
   services.fwupd.enable = true;
