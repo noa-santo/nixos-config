@@ -6,9 +6,9 @@
   ...
 }:
 let
-  devEnvironments = import ../../lib/dev-environments.nix {
+  devEnvironments = import ../../../lib/dev-environments.nix {
     inherit pkgs inputs lib;
-    devShellsDir = ../../dev-shells;
+    devShellsDir = ../../../dev-shells;
   };
 
   mkDesktopItem =
