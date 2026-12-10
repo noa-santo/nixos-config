@@ -1,6 +1,7 @@
 # tags: waypipe
 { pkgs, ... }:
 let
+  tagsLib = import ../../lib/tags.nix { inherit (pkgs) lib; };
   hostData =
     pkgs.lib.filterAttrs
       (
@@ -15,7 +16,7 @@ let
             meta = if builtins.pathExists metaPath then import metaPath else { };
           in
           {
-            tags = meta.tags or [ ];
+            tags = tagsLib.flatten (meta.tags or [ ]);
             mainUser = meta.mainUser or null;
           }
         )

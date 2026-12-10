@@ -4,11 +4,10 @@
   pkgs,
   lib,
   osConfig,
-  hostTags ? [ ],
   ...
 }:
 let
-  isKdeConnect = builtins.elem "kde-connect" hostTags;
+  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
 in
 {
   programs.gnome-shell = {

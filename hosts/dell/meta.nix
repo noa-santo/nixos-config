@@ -1,19 +1,25 @@
 {
   mainUser = "owo";
-  tags = [
-    "laptop"
-    "gui"
-    "uefi"
-    "niri"
-    "dev"
-    "gaming"
-    "superdrive"
-    "scanner"
-    "kde-connect"
-    "waypipe"
-    "ssh"
-    "wireguard"
-    "obsidian"
-    "docker"
-  ];
+  tags = {
+    hardware = [
+      "laptop"
+      "uefi"
+      "superdrive"
+      "scanner"
+    ];
+    session = [
+      "gui"
+      "niri"
+    ];
+    features = [
+      "dev"
+      "gaming"
+      "kde-connect"
+      "waypipe"
+      "ssh"
+      "wireguard"
+      "obsidian"
+      "docker"
+    ];
+  };
 }

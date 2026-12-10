@@ -1,11 +1,11 @@
 # tags: gaming
 {
   pkgs,
-  hostTags ? [ ],
+  config,
   ...
 }:
 let
-  isServer = builtins.elem "server" hostTags;
+  isServer = builtins.elem "server" config.host.tags;
 in
 {
   programs.steam = {

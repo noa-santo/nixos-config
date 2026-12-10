@@ -1,15 +1,28 @@
 {
   mainUser = "owo";
-  tags = [
-    "laptop"
-    "gui"
-    "uefi"
-    "niri"
-    "dev"
-    "kde-connect"
-    "waypipe"
-    "obsidian"
-    "ssh"
-  ];
+  tags = {
+    hardware = [
+      "laptop"
+      "uefi"
+    ];
+    session = [
+      "gui"
+      "niri"
+    ];
+    features = [
+      "dev"
+      "kde-connect"
+      "waypipe"
+      "obsidian"
+      "ssh"
+    ];
+  };
   theme = "blackout";
+
+  specialisations = {
+      uni = {
+          add = ["uni"];
+          remove = ["ssh" "waypipe"];
+      };
+  };
 }

@@ -22,7 +22,7 @@ This repo should be in the location `~/.config/nixos-config/`. Parts of the conf
 │   ├── shell # shell config 
 │   └── theming # user specific themeing 
 ├── hosts # host specific configs (configuration.nix, hardware-configuration.nix, meta.nix, optional home.nix)
-├── lib # repo-specific helper functions (e.g. dev-environments.nix)
+├── lib # repo-specific helper functions (tags, auto-import, mk-host, dev-environments, ...)
 ├── modules # system wide configs for stuff
 │   ├── all.nix # auto importer respecting tags and exclude comments
 │   ├── apps # system wide apps 
@@ -63,6 +63,8 @@ differ
 `cf`: copies files selected in a tui into the clipboard
 
 `remote-run`: _see waypipe section_
+
+`specialize`: switch to a specialisation at runtime, e.g. `specialize <specialization name>`. without argument it goes back to the base system. _see tag system section_
 
 ### waypipe
 
@@ -131,8 +133,10 @@ laptop. Also, you may want to use Gnome on one device but Sway on another.
 
 For that reason I made a tag system in my config.
 
-In `./hosts/<host>/meta.nix` you set `mainUser` and a list of `tags` for that host. The auto importer in the `all.nix`
-files then only imports files automatically that have no tags or only matching tags.
+In `./hosts/<host>/meta.nix` you set `mainUser` and the `tags` for that host. `tags` is either a flat list or an attrset
+of dimensions (e.g. `hardware`, `session`, `role`, `features`) holding lists of tags; dimensions only group tags and are
+flattened. The auto importer in the `all.nix` files then only imports files automatically that have no tags or only
+matching tags.
 
 The tags of a file are configured in a comment in the first line with the following syntax:
 
@@ -141,3 +145,19 @@ The tags of a file are configured in a comment in the first line with the follow
 To exclude a file from being imported automatically, you can put the following comment in the first line:
 
 `# no-auto-import`
+
+Modules that need to react to a tag in their config should read `config.host.tags` (`osConfig.host.tags` in
+home-modules).
+
+### Specialisations
+
+Specialisations are alternative variants of a host that can be switched to at runtime without a reboot (they also get
+their own boot entry). They are defined in the host's `meta.nix` and created automatically:
+
+```nix
+specialisations = {
+  example = {
+    add = [ "obsidian" ];
+    remove = [ "gaming" ];
+  };
+};

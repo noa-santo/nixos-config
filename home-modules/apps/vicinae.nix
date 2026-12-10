@@ -2,11 +2,11 @@
   inputs,
   pkgs,
   lib,
-  hostTags ? [ ],
+  osConfig,
   ...
 }:
 let
-  isNiri = builtins.elem "niri" hostTags;
+  isNiri = builtins.elem "niri" osConfig.host.tags;
 in
 {
   imports = [

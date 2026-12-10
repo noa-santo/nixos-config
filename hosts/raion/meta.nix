@@ -1,9 +1,11 @@
 {
   mainUser = "n";
-  tags = [
-    "wsl"
-    "ssh"
-    "gaming"
-    "waypipe"
-  ];
+  tags = {
+    hardware = [ "wsl" ];
+    features = [
+      "ssh"
+      "gaming"
+      "waypipe"
+    ];
+  };
 }

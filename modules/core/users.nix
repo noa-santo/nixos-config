@@ -2,12 +2,11 @@
   pkgs,
   lib,
   config,
-  hostTags ? [ ],
   ...
 }:
 let
-  isDocker = builtins.elem "docker" hostTags;
-  isPodman = builtins.elem "podman" hostTags;
+  isDocker = builtins.elem "docker" config.host.tags;
+  isPodman = builtins.elem "podman" config.host.tags;
 in
 {
   options = {

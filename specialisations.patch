@@ -1,0 +1,851 @@
+diff --git a/README.md b/README.md
+index fa8c8a6..cd0faa1 100644
+--- a/README.md
++++ b/README.md
+@@ -22,7 +22,7 @@ This repo should be in the location `~/.config/nixos-config/`. Parts of the conf
+ │   ├── shell # shell config 
+ │   └── theming # user specific themeing 
+ ├── hosts # host specific configs (configuration.nix, hardware-configuration.nix, meta.nix, optional home.nix)
+-├── lib # repo-specific helper functions (e.g. dev-environments.nix)
++├── lib # repo-specific helper functions (tags, auto-import, mk-host, dev-environments, ...)
+ ├── modules # system wide configs for stuff
+ │   ├── all.nix # auto importer respecting tags and exclude comments
+ │   ├── apps # system wide apps 
+@@ -64,6 +64,9 @@ differ
+ 
+ `remote-run`: _see waypipe section_
+ 
++`specialize`: switch to a specialisation at runtime, e.g. `specialize exam`. without argument it goes back to the base
++system. _see tag system section_
++
+ ### waypipe
+ 
+ (unchanged section, omitted in this scratch copy)
+@@ -79,8 +82,10 @@ laptop. Also, you may want to use Gnome on one device but Sway on another.
+ 
+ For that reason I made a tag system in my config.
+ 
+-In `./hosts/<host>/meta.nix` you set `mainUser` and a list of `tags` for that host. The auto importer in the `all.nix`
+-files then only imports files automatically that have no tags or only matching tags.
++In `./hosts/<host>/meta.nix` you set `mainUser` and the `tags` for that host. `tags` is either a flat list or an attrset
++of dimensions (e.g. `hardware`, `session`, `role`, `features`) holding lists of tags; dimensions only group tags and are
++flattened. The auto importer in the `all.nix` files then only imports files automatically that have no tags or only
++matching tags.
+ 
+ The tags of a file are configured in a comment in the first line with the following syntax:
+ 
+@@ -89,3 +94,28 @@ The tags of a file are configured in a comment in the first line with the follow
+ To exclude a file from being imported automatically, you can put the following comment in the first line:
+ 
+ `# no-auto-import`
++
++Modules that need to react to a tag in their config should read `config.host.tags` (`osConfig.host.tags` in
++home-modules) instead of the `hostTags` argument, so that they follow specialisations.
++
++### Specialisations
++
++Specialisations are alternative variants of a host that can be switched to at runtime without a reboot (they also get
++their own boot entry). They are defined in the host's `meta.nix` and created automatically:
++
++```nix
++specialisations = {
++  exam.remove = [ "gaming" "ssh" ];
++  uni = {
++    add = [ "obsidian" ];
++    remove = [ "gaming" ];
++  };
++};
++```
++
++`add` and `remove` change the tag list of the specialisation. Auto-imported files (system and user space) whose tags no
++longer match are disabled, newly matching ones are imported, and everything reading `config.host.tags` follows. Removing
++a tag the host does not have fails the build.
++
++`specialize <name>` activates a specialisation, `specialize` goes back to the base system. Note that `rebuild` always
++activates the base system again.
+diff --git a/flake.nix b/flake.nix
+index 33ec091..ef7cceb 100644
+--- a/flake.nix
++++ b/flake.nix
+@@ -68,101 +68,22 @@
+   };
+ 
+   outputs =
+-    {
+-      nixpkgs,
+-      home-manager,
+-      ...
+-    }@inputs:
++    { nixpkgs, ... }@inputs:
+     let
+       system = "x86_64-linux";
+       inherit (nixpkgs) lib;
+       pkgs = import nixpkgs {
+         inherit system lib;
+         config.allowUnfree = true;
+-        overlays = [
+-          inputs.nix-minecraft.overlay
+-          inputs.fenix.overlays.default
+-          inputs.niri.overlays.niri
+-          (final: prev: {
+-            miri = inputs.miri.packages.${prev.stdenv.hostPlatform.system}.default;
+-          })
+-        ]
+-        ++ map (file: import (./overlays + "/${file}")) (
+-          builtins.filter (file: lib.hasSuffix ".nix" file) (builtins.attrNames (builtins.readDir ./overlays))
+-        );
++        overlays = import ./overlays { inherit inputs lib; };
+       };
+-      hosts = builtins.attrNames (builtins.readDir ./hosts);
+-
+-      mkHost =
+-        host:
+-        let
+-          metaPath = ./hosts/${host}/meta.nix;
+-          meta =
+-            if builtins.pathExists metaPath then
+-              import metaPath
+-            else
+-              throw "hosts/${host}/meta.nix is required and must define mainUser";
+-          hostTags = meta.tags or [ ];
+-          homePath = ./hosts/${host}/home.nix;
+-        in
+-        lib.nixosSystem {
+-          inherit system;
+-          specialArgs = { inherit inputs hostTags; };
+-          modules = [
+-            ./modules/all.nix
+-            {
+-              networking.hostName = lib.mkDefault host;
+-              mainUser = meta.mainUser or (throw "hosts/${host}/meta.nix must define mainUser");
+-              styling.name = meta.theme or "vibrant-wave";
+-            }
+-            ./hosts/${host}/configuration.nix
+-            { nixpkgs = { inherit pkgs; }; }
+-            ./hosts/${host}/hardware-configuration.nix
+-            inputs.nix-minecraft.nixosModules.minecraft-servers
+-            inputs.niri.nixosModules.niri
+-            inputs.stylix.nixosModules.stylix
+-            inputs.sops-nix.nixosModules.sops
+-            home-manager.nixosModules.home-manager
+-            (
+-              { config, ... }:
+-              {
+-                home-manager = {
+-                  useGlobalPkgs = true;
+-                  useUserPackages = true;
+-                  backupFileExtension = "backup";
+-                  extraSpecialArgs = { inherit inputs hostTags; };
+-                  users.${config.mainUser} =
+-                    { osConfig, ... }:
+-                    {
+-                      imports = [ ./home-modules/all.nix ] ++ lib.optional (builtins.pathExists homePath) homePath;
+-                      home = {
+-                        username = osConfig.mainUser;
+-                        homeDirectory = "/home/${osConfig.mainUser}";
+-                        stateVersion = osConfig.system.stateVersion;
+-                      };
+-                    };
+-                };
+-              }
+-            )
+-          ];
+-        };
++      mkHost = import ./lib/mk-host.nix { inherit inputs lib pkgs system; };
+     in
+     {
+-      nixosConfigurations = lib.genAttrs hosts mkHost;
++      nixosConfigurations = lib.genAttrs (builtins.attrNames (builtins.readDir ./hosts)) mkHost;
+ 
+-      devShells.${system} = builtins.listToAttrs (
+-        map
+-          (file: {
+-            name = lib.removeSuffix ".nix" file;
+-            value = (import (./dev-shells + "/${file}") { inherit pkgs inputs; }).shell;
+-          })
+-          (
+-            builtins.filter (file: lib.hasSuffix ".nix" file) (
+-              builtins.attrNames (builtins.readDir ./dev-shells)
+-            )
+-          )
+-      );
++      devShells.${system} = import ./lib/dev-shells.nix { inherit inputs lib pkgs; };
+ 
+-      formatter.x86_64-linux = nixpkgs.legacyPackages.${system}.nixfmt-tree;
++      formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
+     };
+ }
+diff --git a/home-modules/all.nix b/home-modules/all.nix
+index 5ffb74a..9ca57df 100644
+--- a/home-modules/all.nix
++++ b/home-modules/all.nix
+@@ -1,35 +1,4 @@
++{ lib, hostMeta, ... }:
+ {
+-  lib,
+-  hostTags ? [ ],
+-  ...
+-}:
+-
+-let
+-  allFiles = lib.filesystem.listFilesRecursive ./.;
+-  nixFiles = builtins.filter (
+-    f: lib.hasSuffix ".nix" (toString f) && baseNameOf f != "all.nix"
+-  ) allFiles;
+-  shouldImport =
+-    file:
+-    let
+-      content = builtins.readFile file;
+-      firstLine = builtins.head (lib.strings.splitString "\n" content);
+-    in
+-    if lib.strings.hasPrefix "# no-auto-import" firstLine then
+-      false
+-    else if lib.strings.hasPrefix "# tags:" firstLine then
+-      let
+-        rawTags = lib.strings.removePrefix "# tags:" firstLine;
+-        noSpaces = builtins.replaceStrings [ " " ] [ "" ] rawTags;
+-        fileTags = lib.strings.splitString "," noSpaces;
+-      in
+-      # import if all tags match
+-      builtins.all (t: builtins.elem t hostTags) fileTags
+-    else
+-      # import if no tags
+-      true;
+-
+-in
+-{
+-  imports = builtins.filter shouldImport nixFiles;
++  imports = (import ../lib/auto-import.nix { inherit lib; }).filesFor ./. hostMeta null;
+ }
+diff --git a/home-modules/apps/vicinae.nix b/home-modules/apps/vicinae.nix
+index e899532..49e6f77 100644
+--- a/home-modules/apps/vicinae.nix
++++ b/home-modules/apps/vicinae.nix
+@@ -2,11 +2,11 @@
+   inputs,
+   pkgs,
+   lib,
+-  hostTags ? [ ],
++  osConfig,
+   ...
+ }:
+ let
+-  isNiri = builtins.elem "niri" hostTags;
++  isNiri = builtins.elem "niri" osConfig.host.tags;
+ in
+ {
+   imports = [
+diff --git a/home-modules/desktop/gnome.nix b/home-modules/desktop/gnome.nix
+index 79f1f03..7ca9791 100644
+--- a/home-modules/desktop/gnome.nix
++++ b/home-modules/desktop/gnome.nix
+@@ -4,11 +4,10 @@
+   pkgs,
+   lib,
+   osConfig,
+-  hostTags ? [ ],
+   ...
+ }:
+ let
+-  isKdeConnect = builtins.elem "kde-connect" hostTags;
++  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
+ in
+ {
+   programs.gnome-shell = {
+diff --git a/home-modules/desktop/niri/niri.nix b/home-modules/desktop/niri/niri.nix
+index abb4255..1bdae51 100644
+--- a/home-modules/desktop/niri/niri.nix
++++ b/home-modules/desktop/niri/niri.nix
+@@ -4,13 +4,12 @@
+   lib,
+   config,
+   osConfig,
+-  hostTags,
+   inputs,
+   ...
+ }:
+ 
+ let
+-  isKdeConnect = builtins.elem "kde-connect" hostTags;
++  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
+   useWavepaper = osConfig.styling.theme.ui.niri.useWavepaper;
+ 
+   c = osConfig.styling.theme.palette;
+diff --git a/home-modules/desktop/waybar/waybar.nix b/home-modules/desktop/waybar/waybar.nix
+index c4c7bf0..7548133 100644
+--- a/home-modules/desktop/waybar/waybar.nix
++++ b/home-modules/desktop/waybar/waybar.nix
+@@ -2,13 +2,12 @@
+   pkgs,
+   lib,
+   osConfig,
+-  hostTags ? [ ],
+   ...
+ }:
+ 
+ let
+-  isNiri = builtins.elem "niri" hostTags; # todo detect at runtime via what DE is actually running
+-  isKdeConnect = builtins.elem "kde-connect" hostTags;
++  isNiri = builtins.elem "niri" osConfig.host.tags; # todo detect at runtime via what DE is actually running
++  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
+   workspacesModule = if isNiri then "niri/workspaces" else "sway/workspaces";
+ 
+   c = osConfig.styling.theme.palette;
+diff --git a/hosts/dell/meta.nix b/hosts/dell/meta.nix
+index 4b84467..9fa55fd 100644
+--- a/hosts/dell/meta.nix
++++ b/hosts/dell/meta.nix
+@@ -1,19 +1,39 @@
+ {
+   mainUser = "owo";
+-  tags = [
+-    "laptop"
+-    "gui"
+-    "uefi"
+-    "niri"
+-    "dev"
+-    "gaming"
+-    "superdrive"
+-    "scanner"
+-    "kde-connect"
+-    "waypipe"
+-    "ssh"
+-    "wireguard"
+-    "obsidian"
+-    "docker"
+-  ];
++  tags = {
++    hardware = [
++      "laptop"
++      "uefi"
++      "superdrive"
++      "scanner"
++    ];
++    session = [
++      "gui"
++      "niri"
++    ];
++    features = [
++      "dev"
++      "gaming"
++      "kde-connect"
++      "waypipe"
++      "ssh"
++      "wireguard"
++      "obsidian"
++      "docker"
++    ];
++  };
++
++  # `specialize <name>` switches at runtime, `specialize` goes back to the base system.
++  # add/remove change the tag list; files and modules follow automatically.
++  specialisations = {
++    exam.remove = [
++      "gaming"
++      "dev"
++      "ssh"
++      "kde-connect"
++      "waypipe"
++      "wireguard"
++      "docker"
++    ];
++  };
+ }
+diff --git a/hosts/hal9000/meta.nix b/hosts/hal9000/meta.nix
+index f49edb3..7db1221 100644
+--- a/hosts/hal9000/meta.nix
++++ b/hosts/hal9000/meta.nix
+@@ -1,17 +1,21 @@
+ {
+   mainUser = "u200b";
+-  tags = [
+-    "desktop"
+-    "gui"
+-    "server"
+-    "sway"
+-    "minecraft"
+-    "podman"
+-    "dev"
+-    "kde-connect"
+-    "ssh"
+-    "waypipe"
+-    "music-assistant"
+-    "openproject"
+-  ];
++  tags = {
++    hardware = [ "desktop" ];
++    session = [
++      "gui"
++      "sway"
++    ];
++    role = [ "server" ];
++    features = [
++      "minecraft"
++      "podman"
++      "dev"
++      "kde-connect"
++      "ssh"
++      "waypipe"
++      "music-assistant"
++      "openproject"
++    ];
++  };
+ }
+diff --git a/hosts/lenowo-thiccpad/meta.nix b/hosts/lenowo-thiccpad/meta.nix
+index 88ba9d0..57924e5 100644
+--- a/hosts/lenowo-thiccpad/meta.nix
++++ b/hosts/lenowo-thiccpad/meta.nix
+@@ -1,15 +1,21 @@
+ {
+   mainUser = "owo";
+-  tags = [
+-    "laptop"
+-    "gui"
+-    "uefi"
+-    "niri"
+-    "dev"
+-    "kde-connect"
+-    "waypipe"
+-    "obsidian"
+-    "ssh"
+-  ];
++  tags = {
++    hardware = [
++      "laptop"
++      "uefi"
++    ];
++    session = [
++      "gui"
++      "niri"
++    ];
++    features = [
++      "dev"
++      "kde-connect"
++      "waypipe"
++      "obsidian"
++      "ssh"
++    ];
++  };
+   theme = "blackout";
+ }
+diff --git a/hosts/raion/meta.nix b/hosts/raion/meta.nix
+index 2ac85d6..17c848b 100644
+--- a/hosts/raion/meta.nix
++++ b/hosts/raion/meta.nix
+@@ -1,9 +1,11 @@
+ {
+   mainUser = "n";
+-  tags = [
+-    "wsl"
+-    "ssh"
+-    "gaming"
+-    "waypipe"
+-  ];
++  tags = {
++    hardware = [ "wsl" ];
++    features = [
++      "ssh"
++      "gaming"
++      "waypipe"
++    ];
++  };
+ }
+diff --git a/lib/auto-import.nix b/lib/auto-import.nix
+new file mode 100644
+index 0000000..95a8de4
+--- /dev/null
++++ b/lib/auto-import.nix
+@@ -0,0 +1,33 @@
++# Lists the .nix files below a dir that should be imported for a host (or one of
++# its specialisations). The first line of a file decides:
++#   `# no-auto-import`   never imported
++#   `# tags: a, b`       imported if all tags are active
++#   anything else        always imported
++{ lib }:
++let
++  tags = import ./tags.nix { inherit lib; };
++
++  nixFiles =
++    dir:
++    builtins.filter (f: lib.hasSuffix ".nix" (toString f) && baseNameOf f != "all.nix") (
++      lib.filesystem.listFilesRecursive dir
++    );
++
++  wanted =
++    active: file:
++    let
++      firstLine = builtins.head (lib.splitString "\n" (builtins.readFile file));
++    in
++    if lib.hasPrefix "# no-auto-import" firstLine then
++      false
++    else if lib.hasPrefix "# tags:" firstLine then
++      lib.all (t: lib.elem t active) (
++        lib.splitString "," (builtins.replaceStrings [ " " ] [ "" ] (lib.removePrefix "# tags:" firstLine))
++      )
++    else
++      true;
++in
++{
++  # spec = null is the base system
++  filesFor = dir: meta: spec: builtins.filter (wanted (tags.resolve meta spec)) (nixFiles dir);
++}
+diff --git a/lib/dev-shells.nix b/lib/dev-shells.nix
+new file mode 100644
+index 0000000..4508f54
+--- /dev/null
++++ b/lib/dev-shells.nix
+@@ -0,0 +1,17 @@
++# Every file in dev-shells/ becomes a devShell named after the file.
++{
++  inputs,
++  lib,
++  pkgs,
++}:
++let
++  dir = ../dev-shells;
++in
++builtins.listToAttrs (
++  map
++    (file: {
++      name = lib.removeSuffix ".nix" file;
++      value = (import (dir + "/${file}") { inherit pkgs inputs; }).shell;
++    })
++    (builtins.filter (lib.hasSuffix ".nix") (builtins.attrNames (builtins.readDir dir)))
++)
+diff --git a/lib/mk-host.nix b/lib/mk-host.nix
+new file mode 100644
+index 0000000..8faad3b
+--- /dev/null
++++ b/lib/mk-host.nix
+@@ -0,0 +1,67 @@
++# Builds the nixosSystem for hosts/<host>.
++{
++  inputs,
++  lib,
++  pkgs,
++  system,
++}:
++host:
++let
++  tagsLib = import ./tags.nix { inherit lib; };
++  metaPath = ../hosts/${host}/meta.nix;
++  meta =
++    if builtins.pathExists metaPath then
++      import metaPath
++    else
++      throw "hosts/${host}/meta.nix is required and must define mainUser";
++  # base system only; modules should read config.host.tags / osConfig.host.tags
++  hostTags = tagsLib.flatten (meta.tags or [ ]);
++  homePath = ../hosts/${host}/home.nix;
++in
++lib.nixosSystem {
++  inherit system;
++  specialArgs = {
++    inherit inputs hostTags;
++    hostMeta = meta;
++  };
++  modules = [
++    ../modules/all.nix
++    {
++      networking.hostName = lib.mkDefault host;
++      mainUser = meta.mainUser or (throw "hosts/${host}/meta.nix must define mainUser");
++      styling.name = meta.theme or "vibrant-wave";
++    }
++    ../hosts/${host}/configuration.nix
++    { nixpkgs = { inherit pkgs; }; }
++    ../hosts/${host}/hardware-configuration.nix
++    inputs.nix-minecraft.nixosModules.minecraft-servers
++    inputs.niri.nixosModules.niri
++    inputs.stylix.nixosModules.stylix
++    inputs.sops-nix.nixosModules.sops
++    inputs.home-manager.nixosModules.home-manager
++    (
++      { config, ... }:
++      {
++        home-manager = {
++          useGlobalPkgs = true;
++          useUserPackages = true;
++          backupFileExtension = "backup";
++          extraSpecialArgs = {
++            inherit inputs hostTags;
++            hostMeta = meta;
++          };
++          users.${config.mainUser} =
++            { osConfig, ... }:
++            {
++              imports = [ ../home-modules/all.nix ] ++ lib.optional (builtins.pathExists homePath) homePath;
++              home = {
++                username = osConfig.mainUser;
++                homeDirectory = "/home/${osConfig.mainUser}";
++                stateVersion = osConfig.system.stateVersion;
++              };
++            };
++        };
++      }
++    )
++  ];
++}
+diff --git a/lib/tags.nix b/lib/tags.nix
+new file mode 100644
+index 0000000..bbffad7
+--- /dev/null
++++ b/lib/tags.nix
+@@ -0,0 +1,25 @@
++# Helpers for the tags in hosts/<host>/meta.nix.
++#
++# `tags` is either a flat list or an attrset of dimensions whose values are a
++# list of tags or a single tag, e.g.
++#   tags = { hardware = [ "laptop" "uefi" ]; session = [ "gui" "niri" ]; features = [ "dev" ]; };
++# Dimensions only group tags for readability; they are flattened here.
++#
++# `specialisations.<name>.{add,remove}` change the flat tag list for that specialisation.
++{ lib }:
++rec {
++  flatten =
++    tags: if builtins.isList tags then tags else lib.unique (lib.concatMap lib.toList (lib.attrValues tags));
++
++  # spec = null is the base system
++  resolve =
++    meta: spec:
++    let
++      base = flatten (meta.tags or [ ]);
++      s = (meta.specialisations or { }).${spec} or { };
++    in
++    if spec == null then
++      base
++    else
++      lib.unique (lib.subtractLists (s.remove or [ ]) base ++ (s.add or [ ]));
++}
+diff --git a/modules/all.nix b/modules/all.nix
+index 5ffb74a..9ca57df 100644
+--- a/modules/all.nix
++++ b/modules/all.nix
+@@ -1,35 +1,4 @@
++{ lib, hostMeta, ... }:
+ {
+-  lib,
+-  hostTags ? [ ],
+-  ...
+-}:
+-
+-let
+-  allFiles = lib.filesystem.listFilesRecursive ./.;
+-  nixFiles = builtins.filter (
+-    f: lib.hasSuffix ".nix" (toString f) && baseNameOf f != "all.nix"
+-  ) allFiles;
+-  shouldImport =
+-    file:
+-    let
+-      content = builtins.readFile file;
+-      firstLine = builtins.head (lib.strings.splitString "\n" content);
+-    in
+-    if lib.strings.hasPrefix "# no-auto-import" firstLine then
+-      false
+-    else if lib.strings.hasPrefix "# tags:" firstLine then
+-      let
+-        rawTags = lib.strings.removePrefix "# tags:" firstLine;
+-        noSpaces = builtins.replaceStrings [ " " ] [ "" ] rawTags;
+-        fileTags = lib.strings.splitString "," noSpaces;
+-      in
+-      # import if all tags match
+-      builtins.all (t: builtins.elem t hostTags) fileTags
+-    else
+-      # import if no tags
+-      true;
+-
+-in
+-{
+-  imports = builtins.filter shouldImport nixFiles;
++  imports = (import ../lib/auto-import.nix { inherit lib; }).filesFor ./. hostMeta null;
+ }
+diff --git a/modules/apps/gaming.nix b/modules/apps/gaming.nix
+index 0d95b56..abc0765 100644
+--- a/modules/apps/gaming.nix
++++ b/modules/apps/gaming.nix
+@@ -1,11 +1,11 @@
+ # tags: gaming
+ {
+   pkgs,
+-  hostTags ? [ ],
++  config,
+   ...
+ }:
+ let
+-  isServer = builtins.elem "server" hostTags;
++  isServer = builtins.elem "server" config.host.tags;
+ in
+ {
+   programs.steam = {
+diff --git a/modules/apps/waypipe.nix b/modules/apps/waypipe.nix
+index 1408c50..a380f99 100644
+--- a/modules/apps/waypipe.nix
++++ b/modules/apps/waypipe.nix
+@@ -1,6 +1,7 @@
+ # tags: waypipe
+ { pkgs, ... }:
+ let
++  tagsLib = import ../../lib/tags.nix { inherit (pkgs) lib; };
+   hostData =
+     pkgs.lib.filterAttrs
+       (
+@@ -15,7 +16,7 @@ let
+             meta = if builtins.pathExists metaPath then import metaPath else { };
+           in
+           {
+-            tags = meta.tags or [ ];
++            tags = tagsLib.flatten (meta.tags or [ ]);
+             mainUser = meta.mainUser or null;
+           }
+         )
+diff --git a/modules/core/specialisations.nix b/modules/core/specialisations.nix
+new file mode 100644
+index 0000000..84a546e
+--- /dev/null
++++ b/modules/core/specialisations.nix
+@@ -0,0 +1,85 @@
++# Specialisations are defined in hosts/<host>/meta.nix (see README) and created
++# automatically. Switch at runtime with `specialize <name>` (`specialize` = base).
++#
++# A specialisation re-uses the parent's modules; auto-imported files whose tags
++# no longer apply are dropped with disabledModules, newly applying ones are added.
++{
++  lib,
++  pkgs,
++  hostMeta,
++  ...
++}:
++let
++  tags = import ../../lib/tags.nix { inherit lib; };
++  auto = import ../../lib/auto-import.nix { inherit lib; };
++  specs = hostMeta.specialisations or { };
++
++  diff =
++    dir: spec:
++    let
++      base = auto.filesFor dir hostMeta null;
++      this = auto.filesFor dir hostMeta spec;
++    in
++    {
++      imports = lib.subtractLists base this;
++      disabledModules = lib.subtractLists this base;
++    };
++in
++{
++  options.host.tags = lib.mkOption {
++    type = lib.types.listOf lib.types.str;
++    description = ''
++      Active tags of the running system/specialisation. Modules should read this
++      (or osConfig.host.tags) instead of the `hostTags` specialArg, which only
++      reflects the base system.
++    '';
++  };
++
++  config = {
++    host.tags = lib.mkDefault (tags.resolve hostMeta null);
++
++    # catch typos like removing a tag the host doesn't have
++    assertions = lib.concatLists (
++      lib.mapAttrsToList (
++        name: s:
++        map (t: {
++          assertion = lib.elem t (tags.resolve hostMeta null);
++          message = "specialisation '${name}' removes unknown tag '${t}'";
++        }) (s.remove or [ ])
++      ) specs
++    );
++
++    specialisation = lib.mapAttrs (
++      name: _:
++      let
++        sys = diff ../. name;
++        hm = diff ../../home-modules name;
++      in
++      {
++        configuration = {
++          inherit (sys) imports disabledModules;
++          specialisation = lib.mkForce { }; # no nesting
++          system.nixos.tags = [ name ];
++          host.tags = lib.mkForce (tags.resolve hostMeta name);
++          # hostMeta, not config.mainUser: config in an attribute name recurses
++          home-manager.users.${hostMeta.mainUser} = { inherit (hm) imports disabledModules; };
++        };
++      }
++    ) specs;
++
++    environment.systemPackages = [
++      (pkgs.writeShellScriptBin "specialize" ''
++        base=/nix/var/nix/profiles/system
++        name="''${1:-base}"
++        if [ "$name" = base ]; then
++          exec sudo "$base/bin/switch-to-configuration" switch
++        fi
++        if [ ! -x "$base/specialisation/$name/bin/switch-to-configuration" ]; then
++          echo "unknown specialisation '$name', available: base ${toString (lib.attrNames specs)}" >&2
++          exit 1
++        fi
++        exec sudo "$base/specialisation/$name/bin/switch-to-configuration" switch
++      '')
++    ];
++  };
++}
+diff --git a/modules/core/users.nix b/modules/core/users.nix
+index f142b0f..5ee99fc 100644
+--- a/modules/core/users.nix
++++ b/modules/core/users.nix
+@@ -2,12 +2,11 @@
+   pkgs,
+   lib,
+   config,
+-  hostTags ? [ ],
+   ...
+ }:
+ let
+-  isDocker = builtins.elem "docker" hostTags;
+-  isPodman = builtins.elem "podman" hostTags;
++  isDocker = builtins.elem "docker" config.host.tags;
++  isPodman = builtins.elem "podman" config.host.tags;
+ in
+ {
+   options = {
+diff --git a/overlays/default.nix b/overlays/default.nix
+new file mode 100644
+index 0000000..b9ce719
+--- /dev/null
++++ b/overlays/default.nix
+@@ -0,0 +1,15 @@
++# Overlays from flake inputs plus every other .nix file in this directory.
++{ inputs, lib }:
++[
++  inputs.nix-minecraft.overlay
++  inputs.fenix.overlays.default
++  inputs.niri.overlays.niri
++  (final: prev: {
++    miri = inputs.miri.packages.${prev.stdenv.hostPlatform.system}.default;
++  })
++]
++++ map (file: import (./. + "/${file}")) (
++  builtins.filter (file: file != "default.nix" && lib.hasSuffix ".nix" file) (
++    builtins.attrNames (builtins.readDir ./.)
++  )
++)
+diff --git a/styling/default.nix b/styling/default.nix
+index a74d669..d68cff8 100644
+--- a/styling/default.nix
++++ b/styling/default.nix
+@@ -2,12 +2,14 @@
+   config,
+   lib,
+   pkgs,
+-  hostTags,
+   ...
+ }:
+ 
+ let
+-  themeFile = import ./styles/${config.styling.name}.nix { inherit pkgs lib hostTags; };
++  themeFile = import ./styles/${config.styling.name}.nix {
++    inherit pkgs lib;
++    hostTags = config.host.tags;
++  };
+   c = themeFile.colors;
+ 
+   requiredThemeSections = [

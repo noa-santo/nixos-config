@@ -4,13 +4,12 @@
   lib,
   config,
   osConfig,
-  hostTags,
   inputs,
   ...
 }:
 
 let
-  isKdeConnect = builtins.elem "kde-connect" hostTags;
+  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
   useWavepaper = osConfig.styling.theme.ui.niri.useWavepaper;
 
   c = osConfig.styling.theme.palette;

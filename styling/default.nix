@@ -2,12 +2,14 @@
   config,
   lib,
   pkgs,
-  hostTags,
   ...
 }:
 
 let
-  themeFile = import ./styles/${config.styling.name}.nix { inherit pkgs lib hostTags; };
+  themeFile = import ./styles/${config.styling.name}.nix {
+    inherit pkgs lib;
+    hostTags = config.host.tags;
+  };
   c = themeFile.colors;
 
   requiredThemeSections = [

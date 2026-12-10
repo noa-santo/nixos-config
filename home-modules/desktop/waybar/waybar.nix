@@ -2,13 +2,12 @@
   pkgs,
   lib,
   osConfig,
-  hostTags ? [ ],
   ...
 }:
 
 let
-  isNiri = builtins.elem "niri" hostTags; # todo detect at runtime via what DE is actually running
-  isKdeConnect = builtins.elem "kde-connect" hostTags;
+  isNiri = builtins.elem "niri" osConfig.host.tags; # todo detect at runtime via what DE is actually running
+  isKdeConnect = builtins.elem "kde-connect" osConfig.host.tags;
   workspacesModule = if isNiri then "niri/workspaces" else "sway/workspaces";
 
   c = osConfig.styling.theme.palette;

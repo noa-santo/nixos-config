@@ -1,17 +1,21 @@
 {
   mainUser = "u200b";
-  tags = [
-    "desktop"
-    "gui"
-    "server"
-    "sway"
-    "minecraft"
-    "podman"
-    "dev"
-    "kde-connect"
-    "ssh"
-    "waypipe"
-    "music-assistant"
-    "openproject"
-  ];
+  tags = {
+    hardware = [ "desktop" ];
+    session = [
+      "gui"
+      "sway"
+    ];
+    role = [ "server" ];
+    features = [
+      "minecraft"
+      "podman"
+      "dev"
+      "kde-connect"
+      "ssh"
+      "waypipe"
+      "music-assistant"
+      "openproject"
+    ];
+  };
 }
