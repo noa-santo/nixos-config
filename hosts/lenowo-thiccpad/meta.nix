@@ -16,6 +16,7 @@
       "obsidian"
       "ssh"
       "social"
+      "localsend"
     ];
   };
   theme = "blackout";
@@ -26,7 +27,7 @@
           remove = ["ssh" "waypipe"];
       };
       exam = {
-          remove = ["ssh" "waypipe" "social"];
+          remove = ["ssh" "waypipe" "social" "localsend"];
       };
   };
 }

@@ -21,6 +21,7 @@
       "obsidian"
       "docker"
       "social"
+      "localsend"
     ];
   };
 }
