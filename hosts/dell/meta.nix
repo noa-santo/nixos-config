@@ -20,6 +20,7 @@
       "wireguard"
       "obsidian"
       "docker"
+      "social"
     ];
   };
 }

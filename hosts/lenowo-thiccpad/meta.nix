@@ -15,6 +15,7 @@
       "waypipe"
       "obsidian"
       "ssh"
+      "social"
     ];
   };
   theme = "blackout";
@@ -23,6 +24,9 @@
       uni = {
           add = ["uni"];
           remove = ["ssh" "waypipe"];
+      };
+      exam = {
+          remove = ["ssh" "waypipe" "social"];
       };
   };
 }

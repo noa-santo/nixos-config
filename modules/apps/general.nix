@@ -8,8 +8,6 @@
     kubectl
     grc
     pay-respects
-    discord
-    signal-desktop
     killall
     usbutils
     nautilus
